@@ -1,34 +1,40 @@
-# Activate the Docker Buildx Bake to help with muliple image builds
+# Activate the Docker Buildx Bake to help with multiple image builds
 # in a single repository
 
 ###############################################################################
 # Common target properties.
 ###############################################################################
 
-# To override default variables at runtime
-#   REGISTRY=docker.io PREFIX=github_action_playground_1 TAG=v1.0.0 docker buildx bake --load
+# To override default variables at runtime:
+#   REGISTRY=docker.io PREFIX_IMAGE_NAME=jefferya/github_action_playground_1 TAG=v1.0.0 docker buildx bake --load
 variable "REGISTRY" {
-  type = string
+  type    = string
   default = "ghcr.io"
 }
 
 variable "PREFIX_IMAGE_NAME" {
-  type = string
-  default = "jeffery/github_action_playground_1"
+  type    = string
+  default = "jefferya/github_action_playground_1"
 }
 
 variable "TAG" {
-  type = string
+  type    = string
   default = "latest"
 }
 
+# Populated in CI from docker/metadata-action (steps.meta.outputs.tags)
+variable "META_TAGS" {
+  type    = string
+  default = ""
+}
+
 target "common" {
-  platforms  = ["linux/amd64"]
+  platforms = ["linux/amd64"]
   # Add multi-arch when ready:
   # platforms = ["linux/amd64", "linux/arm64"]
   args = {
-    # Required for reproduciable builds.
-    # Requires Buildkit 0.11+
+    # Required for reproducible builds.
+    # Requires BuildKit 0.11+
     # See: https://reproducible-builds.org/docs/source-date-epoch/
     # SOURCE_DATE_EPOCH = "${SOURCE_DATE_EPOCH}",
   }
@@ -36,8 +42,8 @@ target "common" {
 
 ###############################################################################
 # Bake definition file that can be used with the GitHub Docker Bake action.
-# Declare an empty target named docker-metadata-action and inherit from it.
-# to add metadata to the image via GitHub actions
+# Declare an empty target named docker-metadata-action and inherit from it
+# to add OCI labels and annotations via GitHub Actions.
 # https://github.com/docker/metadata-action?tab=readme-ov-file#bake-definition
 ###############################################################################
 
@@ -55,13 +61,11 @@ group "all" {
   targets = ["jobs"]
 }
 
-
 ###############################################################################
 # Target.
 ###############################################################################
 
 target "jobs" {
-
   matrix = {
     # Assumes that the image name matches the directory name.
     image_name = [
@@ -69,17 +73,16 @@ target "jobs" {
       "test_image_2"
     ]
   }
-  name =  "${image_name}" 
-  inherits = ["common", "docker-metadata-action"]
+  name       = "${image_name}"
+  inherits   = ["common", "docker-metadata-action"]
   dockerfile = "Dockerfile"
-  context = "${image_name}/."
-  contexts = {
-  }
-  #tags = ["${REGISTRY}/${PREFIX_IMAGE_NAME}/${image_name}:${TAG}"]
-  #tags = [
-  #  for tag in coalescelist(
-  #    try(target.docker-metadata-action.tags, []),
-  #    ["${REGISTRY}/${PREFIX_IMAGE_NAME}/zzz/${image_name}:${TAG}"]
-  #  ) : replace(tag, "__image_name__", "${image_name}")
-  #]
+  context    = "${image_name}/."
+  contexts   = {}
+  tags = [
+    for tag in (
+      trimspace(META_TAGS) != ""
+        ? compact(split("\n", META_TAGS))
+        : ["${REGISTRY}/${PREFIX_IMAGE_NAME}/${image_name}:${TAG}"]
+    ) : replace(tag, "__image_name__", "${image_name}")
+  ]
 }

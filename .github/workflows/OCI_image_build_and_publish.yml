@@ -7,10 +7,9 @@ on:
       - '**' # all branches; with or without '/'
       # - '!main' # exclude main
     # Publish semver tags as releases.
-    tags: 
+    tags:
       - 'v*.*.*'
       - '[0-9]*.[0-9]*.[0-9]*'
-
 
 env:
   # Use docker.io for Docker Hub if empty
@@ -20,7 +19,6 @@ env:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
 
     permissions:
@@ -83,47 +81,20 @@ jobs:
       # https://github.com/docker/bake-action
       - name: Build and push OCI image to registry
         id: build-and-push
-        uses: docker/bake-action@v7 #v5.3.0
+        uses: docker/bake-action@v7
+        env:
+          META_TAGS: ${{ steps.meta.outputs.tags }}
         with:
           push: ${{ github.event_name != 'pull_request' }}
-          #load: true
           provenance: true
           sbom: true
           # docker-bake.hcl targets
           targets: |
-            default 
+            default
           files: |
             ./docker-bake.hcl
             cwd://${{ steps.meta.outputs.bake-file }}
             cwd://${{ steps.meta.outputs.bake-file-annotations }}
-          # Remove the TAG from the bake targets so that the metadata-action tags are used instead of the default TAG from docker-bake.hcl
           set: |
             *.cache-from=type=gha
             *.cache-to=type=gha,mode=max
-
-      ###########
-      # If you want to use `docker build` instead of `docker buildx bake`
-      # Add replace this step with the "docker/build-push-action" version below 
-      #   * Build and push OCI image to registry
-      # and remove the above
-      #   * Set up OCI image builder 
-      # #########
-      #
-      #- name: Build and push OCI image to registry
-      #  id: build-and-push
-      #  uses: docker/build-push-action@v6
-      #  with:
-      #    context: .
-      #    file: ./Dockerfile
-      #    platforms: linux/amd64,linux/arm64
-      #    push: ${{ github.event_name != 'pull_request' }}
-      #
-      #    # Pass metadata directly from the previous step's standard outputs
-      #    tags: ${{ steps.meta.outputs.tags }}
-      #    labels: ${{ steps.meta.outputs.labels }}
-      #    annotations: ${{ steps.meta.outputs.annotations }}
-      #
-      #    # Supply-chain attestations
-      #    provenance: true 
-      #    sbom: true 
-      #
