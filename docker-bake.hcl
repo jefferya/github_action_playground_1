@@ -22,6 +22,7 @@ variable "TAG" {
   default = "local"
 }
 
+# Can be set by the CI/CD pipeline to add metadata to the image via GitHub actions
 # Populated in CI from docker/metadata-action (steps.meta.outputs.tags)
 variable "META_TAGS" {
   type    = string
@@ -66,19 +67,24 @@ group "all" {
 ###############################################################################
 
 target "jobs" {
+
   matrix = {
+    # List of directories containing Dockerfiles to build.
+    # Add NEW images to this list.
     # Assumes that the image name matches the directory name.
+    # GitHub Action should use this list to build, push, cleanup, and scan images.
     image_name = [
       "test_image_1",
       "test_image_2"
     ]
   }
-  name       = "${image_name}"
-  inherits   = ["common", "docker-metadata-action"]
-  dockerfile = "Dockerfile"
-  context    = "${image_name}/."
-  contexts   = {}
-  tags = [
+  name        = "${image_name}"
+  inherits    = ["common", "docker-metadata-action"]
+  dockerfile  = "Dockerfile"
+  context     = "${image_name}/."
+  contexts    = {}
+  # Use tags from the GitHub Actions docker/metadata-action if available, otherwise use the default tag.
+  tags        = [
     for tag in (
       trimspace(META_TAGS) != ""
         ? compact(split("\n", META_TAGS))

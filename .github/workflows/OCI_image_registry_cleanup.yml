@@ -6,8 +6,6 @@ on:
   # manual
   workflow_dispatch:
 
-# env:
-
 permissions:
   packages: write
 
@@ -28,8 +26,9 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # Create a property to pass to the next step containing the list of packages built by docker-bake.hcl.
-      - name: Discover GHCR packages from docker-bake.hcl
+      # Create a property to pass to the next step containing the list of ghcr.io OCI image
+      #   registry packages built by docker-bake.hcl.
+      - name: Discover GHCR OCI image packages
         id: bake_packages
         run: |
 
@@ -61,7 +60,7 @@ jobs:
           echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
           echo "Resolved packages: $PACKAGES"
 
-  GHCR-io-cleanup-action:
+  cleanup-registry:
 
     needs: discover-packages
 
@@ -99,6 +98,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           owner: ${{ github.repository_owner }}
           packages: ${{ matrix.package}}
+          # Target only SemVer releases
           delete-tags: '^v?\d+\.\d+\.\d+$|^v?\d+\.\d+$|^v?\d+$'
           exclude-tags: '^latest$'
           use-regex: true
