@@ -77,9 +77,9 @@ target "jobs" {
   }
   #tags = ["${REGISTRY}/${PREFIX_IMAGE_NAME}/${image_name}:${TAG}"]
   tags = [
-    for tag in concat(
+    for tag in (
       coalesce(target.docker-metadata-action.tags, []),
-      ["${REGISTRY}/${PREFIX_IMAGE_NAME}/${image_name}:${TAG}"]
+      ["${REGISTRY}/${PREFIX_IMAGE_NAME}/zzz/${image_name}:${TAG}"]
     ) : replace(tag, "__IMAGE_NAME__", "${image_name}")
   ]
 }
