@@ -1,6 +1,1 @@
 requests==2.34.2
-beautifulsoup4==4.15.0
-
-# If public access is allowed, use the https URL
-#git+https://github.com/ualbertalib/avp_aviary_digital_preservation.git@46f7eeadd51e8ab7e4ca0b05ed701c6140a5b3f2
-#git+ssh://git@github.com/ualbertalib/avp_aviary_digital_preservation.git@46f7eeadd51e8ab7e4ca0b05ed701c6140a5b3f2

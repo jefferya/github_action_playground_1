@@ -9,7 +9,7 @@
 #   REGISTRY=docker.io PREFIX=github_action_playground_1 TAG=v1.0.0 docker buildx bake --load
 variable "REGISTRY" {
   type = string
-  default = "ghcr.io/ualbertalib"
+  default = "ghcr.io/jefferya"
 }
 
 variable "PREFIX_IMAGE_NAME" {
