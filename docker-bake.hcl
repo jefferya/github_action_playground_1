@@ -9,12 +9,12 @@
 #   REGISTRY=docker.io PREFIX=github_action_playground_1 TAG=v1.0.0 docker buildx bake --load
 variable "REGISTRY" {
   type = string
-  default = "ghcr.io/jefferya"
+  default = "ghcr.io"
 }
 
 variable "PREFIX_IMAGE_NAME" {
   type = string
-  default = "github_action_playground_1"
+  default = "jeffery/github_action_playground_1"
 }
 
 variable "TAG" {
@@ -77,9 +77,9 @@ target "jobs" {
   }
   #tags = ["${REGISTRY}/${PREFIX_IMAGE_NAME}/${image_name}:${TAG}"]
   tags = [
-    for tag in coalesce(
-      try(target.docker-metadata-action.tags, null),
-      ["${REGISTRY}/${PREFIX_IMAGE_NAME}/zzz/${image_name}:${TAG}"]
-    ) : replace(tag, "__image_name__", "${image_name}")
-  ]
+  for tag in coalescelist(
+    try(target.docker-metadata-action.tags, []),
+    ["${REGISTRY}/${PREFIX_IMAGE_NAME}/zzz/${image_name}:${TAG}"]
+  ) : replace(tag, "__image_name__", "${image_name}")
+]
 }
