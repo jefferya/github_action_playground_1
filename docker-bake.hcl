@@ -76,10 +76,10 @@ target "jobs" {
   contexts = {
   }
   #tags = ["${REGISTRY}/${PREFIX_IMAGE_NAME}/${image_name}:${TAG}"]
-  tags = [
-  for tag in coalescelist(
-    try(target.docker-metadata-action.tags, []),
-    ["${REGISTRY}/${PREFIX_IMAGE_NAME}/zzz/${image_name}:${TAG}"]
-  ) : replace(tag, "__image_name__", "${image_name}")
+  #tags = [
+  #for tag in coalescelist(
+  #  try(target.docker-metadata-action.tags, []),
+  #  ["${REGISTRY}/${PREFIX_IMAGE_NAME}/zzz/${image_name}:${TAG}"]
+  #) : replace(tag, "__image_name__", "${image_name}")
 ]
 }
