@@ -19,7 +19,7 @@ variable "PREFIX_IMAGE_NAME" {
 
 variable "TAG" {
   type    = string
-  default = "latest"
+  default = "local"
 }
 
 # Populated in CI from docker/metadata-action (steps.meta.outputs.tags)
