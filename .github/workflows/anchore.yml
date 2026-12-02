@@ -1,0 +1,129 @@
+name: Anchore Container Scan
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '39 23 * * 1'
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+
+  discover-packages:
+
+    runs-on: ubuntu-latest
+
+    outputs:
+      packages: ${{ steps.bake_packages.outputs.packages }}
+      registry: ${{ steps.bake_packages.outputs.registry }}
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Create a property to pass to the next step containing the list of ghcr.io OCI image
+      #   registry packages built by docker-bake.hcl.
+      - name: Discover GHCR OCI image packages
+        id: bake_packages
+        run: |
+
+          set -euo pipefail
+
+          BAKE_JSON=$(docker buildx bake --print)
+
+          # Get the registry name from the docker bake hcl targets
+          REGISTRY=$(printf '%s\n' "$BAKE_JSON" \
+            | jq -r '
+                [
+                  .target[].tags[]?
+                  | split("/") as $parts
+                  | select(($parts | length) >= 2)
+                  | "\($parts[0])/\($parts[1])"
+                ]
+                | first // "ghcr.io"
+              ')
+
+          PACKAGES=$(printf '%s\n' "$BAKE_JSON" \
+            | jq -c --arg prefix "$REGISTRY" '
+                [
+                  .target[].tags[]?
+                  | select(startswith($prefix))
+                  | ltrimstr($prefix)
+                  | ltrimstr("/")
+                  | sub(":[^/]+$"; "")
+                ]
+                | unique
+              ')
+          echo "registry=$REGISTRY" >> "$GITHUB_OUTPUT"
+          echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
+          echo "Resolved packages: $PACKAGES"
+          echo "Resolved registry: $REGISTRY"
+
+  scan-packages:
+    needs: discover-packages
+    if: needs.discover-packages.outputs.packages != '[]' && needs.discover-packages.outputs.registry != '' 
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+      actions: read # Uncomment if this is a private repository
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJson(needs.discover-packages.outputs.packages) }}
+
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve latest version tag
+        id: resolve
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REPO: ${{ needs.discover-packages.outputs.registry }}/${{ matrix.package }}
+        run: |
+          set -euo pipefail
+
+          TAGS=$(skopeo list-tags \
+            --creds "${GITHUB_ACTOR}:${GITHUB_TOKEN}" \
+            "docker://${IMAGE_REPO}" \
+            | jq -r '.Tags[]')
+
+          TAG=$(printf '%s\n' "$TAGS" \
+            | grep -E '^v?[0-9]+(\.[0-9]+)+$' \
+            | sort -V \
+            | tail -n 1 || true)
+
+          if [ -z "$TAG" ]; then
+            echo "::error::No matching version tag found for ${IMAGE_REPO}"
+            exit 1
+          fi
+
+          echo "Resolved image: ${IMAGE_REPO}:${TAG}"
+          echo "image=${IMAGE_REPO}:${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Scan image
+        uses: anchore/scan-action@v7
+        id: scan
+        with:
+          image: ${{ steps.resolve.outputs.image }}
+          fail-build: false
+          severity-cutoff: critical
+
+      - name: Upload Anchore scan SARIF report
+        if: ${{ !cancelled() && steps.scan.outputs.sarif != '' }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: anchore-${{ matrix.package }}
