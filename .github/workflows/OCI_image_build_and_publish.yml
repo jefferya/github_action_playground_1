@@ -5,11 +5,12 @@ on:
   push:
     branches:
       - '**' # all branches; with or without '/'
-      - '!main' # exclude main
+      # - '!main' # exclude main
     # Publish semver tags as releases.
     tags: 
       - 'v*.*.*'
       - '[0-9]*.[0-9]*.[0-9]*'
+
 
 env:
   # Use docker.io for Docker Hub if empty
