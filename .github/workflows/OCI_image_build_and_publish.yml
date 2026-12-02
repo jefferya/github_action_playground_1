@@ -95,10 +95,10 @@ jobs:
             ./docker-bake.hcl
             cwd://${{ steps.meta.outputs.bake-file }}
             cwd://${{ steps.meta.outputs.bake-file-annotations }}
+          # Remove the TAG from the bake targets so that the metadata-action tags are used instead of the default TAG from docker-bake.hcl
           set: |
             *.cache-from=type=gha
             *.cache-to=type=gha,mode=max
-            # Remove the TAG from the bake targets so that the metadata-action tags are used instead of the default TAG from docker-bake.hcl
             *.args.TAG=
 
       ###########
