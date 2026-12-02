@@ -1,0 +1,24 @@
+version: 2
+
+updates:
+
+  # Dependabot checks on the Docker files, base image version
+  - package-ecosystem: docker 
+    directories:
+      - "/"
+      - "/*"
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 10
+
+  # Dependabot checks on the GitHub Action versions 
+  - package-ecosystem: github-actions
+    directory: "/.github"
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 10
+
+#  - package-ecosystem: "pip" 
+#    directory: "src/requirements/" 
+#    schedule: 
+#      interval: "weekly"

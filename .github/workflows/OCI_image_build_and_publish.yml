@@ -1,0 +1,129 @@
+name: OCI Image Build and publish
+
+on:
+  # https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#onpushpull_requestbranchestags
+  push:
+    branches:
+      - '**' # all branches; with or without '/'
+      - '!main' # exclude main
+    # Publish semver tags as releases.
+    tags: 
+      - 'v*.*.*'
+      - '[0-9]*.[0-9]*.[0-9]*'
+
+env:
+  # Use docker.io for Docker Hub if empty
+  REGISTRY: ghcr.io
+  # github.repository as <account>/<repo>
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+      # This is used to complete the identity challenge
+      # with sigstore/fulcio when running outside of PRs.
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # https://github.com/docker/setup-qemu-action
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      # Set up OCI image builder
+      # https://github.com/docker/setup-buildx-action
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+
+      # Login against a Docker registry except on PR
+      # https://github.com/docker/login-action
+      - name: Log into registry ${{ env.REGISTRY }}
+        # if: github.event_name != 'pull_request'
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Extract metadata (tags, labels, annotations) for OCI image
+      # https://github.com/docker/metadata-action
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          # Forces metadata-action to output annotations to the OCI Index root
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index,manifest
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/__IMAGE_NAME__
+          tags: |
+            type=semver,enable=true,pattern={{version}}
+            type=semver,enable=true,pattern={{major}}.{{minor}}
+            type=semver,enable=true,pattern={{major}}
+            type=ref,enable=true,event=branch
+            type=ref,enable=false,event=tag
+            type=ref,enable=false,event=pr
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.description=${{ github.event.repository.description }}
+          annotations: |
+            # Source must be an annotation so it attaches to the multi-arch Index
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.description=${{ github.event.repository.description }}
+
+      # Build and push Docker image with Buildx (don't push on PR)
+      # https://github.com/docker/bake-action
+      - name: Build and push OCI image to registry
+        id: build-and-push
+        uses: docker/bake-action@v7 #v5.3.0
+        with:
+          push: ${{ github.event_name != 'pull_request' }}
+          #load: true
+          provenance: true
+          sbom: true
+          # docker-bake.hcl targets
+          targets: |
+            default 
+          files: |
+            ./docker-bake.hcl
+            cwd://${{ steps.meta.outputs.bake-file }}
+            cwd://${{ steps.meta.outputs.bake-file-annotations }}
+          set: |
+            *.cache-from=type=gha
+            *.cache-to=type=gha,mode=max
+            # Remove the TAG from the bake targets so that the metadata-action tags are used instead of the default TAG from docker-bake.hcl
+            *.args.TAG=
+
+      ###########
+      # If you want to use `docker build` instead of `docker buildx bake`
+      # Add replace this step with the "docker/build-push-action" version below 
+      #   * Build and push OCI image to registry
+      # and remove the above
+      #   * Set up OCI image builder 
+      # #########
+      #
+      #- name: Build and push OCI image to registry
+      #  id: build-and-push
+      #  uses: docker/build-push-action@v6
+      #  with:
+      #    context: .
+      #    file: ./Dockerfile
+      #    platforms: linux/amd64,linux/arm64
+      #    push: ${{ github.event_name != 'pull_request' }}
+      #
+      #    # Pass metadata directly from the previous step's standard outputs
+      #    tags: ${{ steps.meta.outputs.tags }}
+      #    labels: ${{ steps.meta.outputs.labels }}
+      #    annotations: ${{ steps.meta.outputs.annotations }}
+      #
+      #    # Supply-chain attestations
+      #    provenance: true 
+      #    sbom: true 
+      #
