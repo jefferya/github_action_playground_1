@@ -48,7 +48,7 @@ jobs:
               ')
 
           PACKAGES=$(printf '%s\n' "$BAKE_JSON" \
-            | jq -r --arg prefix "$REGISTRY" '
+            | jq -c --arg prefix "$REGISTRY" '
                 [
                   .target[].tags[]?
                   | select(startswith($prefix))
