@@ -2,4 +2,4 @@
 
 A repository to play with GitHUb action versions and changes
 
-This version assumes multiple image builds with not dependancies using a matrix build in the docker-bake.hcl. 
+This version assumes multiple image builds with an example base image using a matrix build in the docker-bake.hcl. 

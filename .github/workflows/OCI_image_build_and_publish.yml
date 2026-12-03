@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - '**' # all branches; with or without '/'
-      # - '!main' # exclude main
+      - '!main' # exclude main
     # Publish semver tags as releases.
     tags:
       - 'v*.*.*'

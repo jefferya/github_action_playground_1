@@ -55,16 +55,30 @@ target "docker-metadata-action" {}
 ###############################################################################
 
 group "default" {
-  targets = ["jobs"]
+  targets = ["base", "jobs"]
 }
 
 group "all" {
-  targets = ["jobs"]
+  targets = ["base", "jobs"]
 }
 
 ###############################################################################
-# Target.
+# Targets for OCI Images.
 ###############################################################################
+
+target "base" {
+  inherits   = ["common", "docker-metadata-action"]
+  dockerfile = "Dockerfile"
+  context    = "test_image_3_base_image/."
+  tags = [
+    for tag in (
+      trimspace(META_TAGS) != ""
+        ? compact(split("\n", META_TAGS))
+        : ["${REGISTRY}/${PREFIX_IMAGE_NAME}/base:${TAG}"]
+    ) : replace(tag, "__image_name__", "base")
+  ]
+}
+
 
 target "jobs" {
 
@@ -82,7 +96,9 @@ target "jobs" {
   inherits    = ["common", "docker-metadata-action"]
   dockerfile  = "Dockerfile"
   context     = "${image_name}/."
-  contexts    = {}
+  contexts    = {
+    base = "target:base"
+  }
   # Use tags from the GitHub Actions docker/metadata-action if available, otherwise use the default tag.
   tags        = [
     for tag in (
