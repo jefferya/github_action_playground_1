@@ -4,8 +4,7 @@ FROM alpine:3.24.4
 RUN  apk upgrade --no-cache && \
      apk add --no-cache \
        python3 \
-       py3-pip \
-       git
+       py3-pip
 
 # Define build arguments (User ID and Group ID) 
 ARG APP_ROOT=/app \
